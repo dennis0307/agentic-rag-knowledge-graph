@@ -122,7 +122,7 @@ async def vector_search_tool(input_data: VectorSearchInput) -> List[ChunkResult]
         )
 
         # Convert to ChunkResult models
-        return [
+        results_list = [
             ChunkResult(
                 chunk_id=str(r["chunk_id"]),
                 document_id=str(r["document_id"]),
@@ -135,6 +135,11 @@ async def vector_search_tool(input_data: VectorSearchInput) -> List[ChunkResult]
             for r in results
         ]
         
+        logger.info(f"Vector search found {len(results_list)} results for query: {input_data.query}")
+        #logger.info(f"Vector search full results: {results_list}")
+        return results_list
+        
+
     except Exception as e:
         logger.error(f"Vector search failed: {e}")
         return []
@@ -156,7 +161,7 @@ async def graph_search_tool(input_data: GraphSearchInput) -> List[GraphSearchRes
         )
         
         # Convert to GraphSearchResult models
-        return [
+        results_list = [
             GraphSearchResult(
                 fact=r["fact"],
                 uuid=r["uuid"],
@@ -166,6 +171,9 @@ async def graph_search_tool(input_data: GraphSearchInput) -> List[GraphSearchRes
             )
             for r in results
         ]
+        
+        logger.info(f"Graph search found {len(results_list)} results for query: {input_data.query}")
+        return results_list
         
     except Exception as e:
         logger.error(f"Graph search failed: {e}")
@@ -195,7 +203,7 @@ async def hybrid_search_tool(input_data: HybridSearchInput) -> List[ChunkResult]
         )
         
         # Convert to ChunkResult models
-        return [
+        results_list = [
             ChunkResult(
                 chunk_id=str(r["chunk_id"]),
                 document_id=str(r["document_id"]),
@@ -207,6 +215,9 @@ async def hybrid_search_tool(input_data: HybridSearchInput) -> List[ChunkResult]
             )
             for r in results
         ]
+        
+        logger.info(f"Hybrid search found {len(results_list)} results for query: {input_data.query}")
+        return results_list
         
     except Exception as e:
         logger.error(f"Hybrid search failed: {e}")
