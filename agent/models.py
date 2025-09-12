@@ -207,9 +207,9 @@ class IngestionConfig(BaseModel):
     chunk_overlap: int = Field(default=200, ge=0, le=1000)
     max_chunk_size: int = Field(default=2000, ge=500, le=10000)
     use_semantic_chunking: bool = True
-    extract_entities: bool = True
-    # New option for faster ingestion
-    skip_graph_building: bool = Field(default=False, description="Skip knowledge graph building for faster ingestion")
+    extract_entities: bool = False
+    skip_graph_building: bool = True
+    docling_url: str = Field(default="http://localhost:5001", description="URL for docling-serve service")
     
     @field_validator('chunk_overlap')
     @classmethod
@@ -246,7 +246,7 @@ class HealthStatus(BaseModel):
     """Health check status."""
     status: Literal["healthy", "degraded", "unhealthy"]
     database: bool
-    graph_database: bool
+    graph_database: Optional[bool]
     llm_connection: bool
     version: str
     timestamp: datetime

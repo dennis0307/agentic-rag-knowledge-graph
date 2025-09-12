@@ -11,13 +11,12 @@ from pathlib import Path
 from typing import List, Dict, Any, Optional
 from datetime import datetime
 import argparse
-
-import asyncpg
 from dotenv import load_dotenv
 
 from .chunker import ChunkingConfig, create_chunker, DocumentChunk
 from .embedder import create_embedder
 from .graph_builder import create_graph_builder
+from .document_preprocessor import DocumentPreprocessor
 
 # Import agent utilities
 try:
@@ -46,19 +45,22 @@ class DocumentIngestionPipeline:
         self,
         config: IngestionConfig,
         documents_folder: str = "documents",
-        clean_before_ingest: bool = False
+        clean_before_ingest: bool = False,
+        docling_url: str = "http://localhost:5001"
     ):
         """
         Initialize ingestion pipeline.
         
         Args:
             config: Ingestion configuration
-            documents_folder: Folder containing markdown documents
+            documents_folder: Folder containing documents
             clean_before_ingest: Whether to clean existing data before ingestion
+            docling_url: URL of the docling-serve instance
         """
         self.config = config
         self.documents_folder = documents_folder
         self.clean_before_ingest = clean_before_ingest
+        self.docling_url = docling_url
         
         # Initialize components
         self.chunker_config = ChunkingConfig(
@@ -71,6 +73,7 @@ class DocumentIngestionPipeline:
         self.chunker = create_chunker(self.chunker_config)
         self.embedder = create_embedder()
         self.graph_builder = create_graph_builder()
+        self.document_preprocessor = DocumentPreprocessor(docling_url)
         
         self._initialized = False
     
@@ -80,11 +83,17 @@ class DocumentIngestionPipeline:
             return
         
         logger.info("Initializing ingestion pipeline...")
-        
+
         # Initialize database connections
         await initialize_database()
-        await initialize_graph()
-        await self.graph_builder.initialize()
+        
+        # Only initialize Neo4j if graph building is enabled
+        if not self.config.skip_graph_building:
+            await initialize_graph()
+            await self.graph_builder.initialize()
+            logger.info("Neo4j and graph builder initialized")
+        else:
+            logger.info("Skipping Neo4j initialization (skip_graph_building=True)")
         
         self._initialized = True
         logger.info("Ingestion pipeline initialized")
@@ -92,8 +101,14 @@ class DocumentIngestionPipeline:
     async def close(self):
         """Close database connections."""
         if self._initialized:
-            await self.graph_builder.close()
-            await close_graph()
+            # Only close Neo4j if it was initialized
+            if not self.config.skip_graph_building:
+                await self.graph_builder.close()
+                await close_graph()
+                logger.info("Neo4j and graph builder closed")
+            else:
+                logger.info("Skipping Neo4j cleanup (skip_graph_building=True)")
+            
             await close_database()
             self._initialized = False
     
@@ -117,8 +132,8 @@ class DocumentIngestionPipeline:
         if self.clean_before_ingest:
             await self._clean_databases()
         
-        # Find all markdown files
-        markdown_files = self._find_markdown_files()
+        # Find and preprocess documents
+        markdown_files = await self._ensure_markdown_documents()
         
         if not markdown_files:
             logger.warning(f"No markdown files found in {self.documents_folder}")
@@ -157,6 +172,31 @@ class DocumentIngestionPipeline:
         logger.info(f"Ingestion complete: {len(results)} documents, {total_chunks} chunks, {total_errors} errors")
         
         return results
+    
+    async def _ensure_markdown_documents(self) -> List[str]:
+        """
+        Ensure all documents are available in markdown format.
+        
+        Returns:
+            List of markdown file paths
+        """
+        try:
+            # Use the document preprocessor to find and convert documents
+            markdown_files = await self.document_preprocessor.ensure_markdown_documents(
+                self.documents_folder
+            )
+            
+            if not markdown_files:
+                logger.warning(f"No documents found in {self.documents_folder}")
+                return []
+            
+            logger.info(f"Ensured {len(markdown_files)} markdown documents are available")
+            return markdown_files
+            
+        except Exception as e:
+            logger.error(f"Failed to ensure markdown documents: {e}")
+            # Fallback to original method
+            return self._find_markdown_files()
     
     async def _ingest_single_document(self, file_path: str) -> IngestionResult:
         """
@@ -269,7 +309,7 @@ class DocumentIngestionPipeline:
         )
     
     def _find_markdown_files(self) -> List[str]:
-        """Find all markdown files in the documents folder."""
+        """Find all markdown files in the documents folder (fallback method)."""
         if not os.path.exists(self.documents_folder):
             logger.error(f"Documents folder not found: {self.documents_folder}")
             return []
@@ -397,9 +437,12 @@ class DocumentIngestionPipeline:
         
         logger.info("Cleaned PostgreSQL database")
         
-        # Clean knowledge graph
-        await self.graph_builder.clear_graph()
-        logger.info("Cleaned knowledge graph")
+        # Only clean knowledge graph if graph building is enabled
+        if not self.config.skip_graph_building:
+            await self.graph_builder.clear_graph()
+            logger.info("Cleaned knowledge graph")
+        else:
+            logger.info("Skipping knowledge graph cleanup (skip_graph_building=True)")
 
 
 async def main():
@@ -411,8 +454,9 @@ async def main():
     parser.add_argument("--chunk-overlap", type=int, default=200, help="Chunk overlap size")
     parser.add_argument("--no-semantic", action="store_true", help="Disable semantic chunking")
     parser.add_argument("--no-entities", action="store_true", help="Disable entity extraction")
-    parser.add_argument("--fast", "-f", action="store_true", help="Fast mode: skip knowledge graph building")
+
     parser.add_argument("--verbose", "-v", action="store_true", help="Enable verbose logging")
+    parser.add_argument("--docling-url", default="http://localhost:5001", help="Docling-serve URL")
     
     args = parser.parse_args()
     
@@ -428,15 +472,18 @@ async def main():
         chunk_size=args.chunk_size,
         chunk_overlap=args.chunk_overlap,
         use_semantic_chunking=not args.no_semantic,
-        extract_entities=not args.no_entities,
-        skip_graph_building=args.fast
+        extract_entities=not args.no_entities
     )
+    
+    # Log configuration for debugging
+    logger.info(f"Ingestion configuration: skip_graph_building={config.skip_graph_building}")
     
     # Create and run pipeline
     pipeline = DocumentIngestionPipeline(
         config=config,
         documents_folder=args.documents,
-        clean_before_ingest=args.clean
+        clean_before_ingest=args.clean,
+        docling_url=args.docling_url
     )
     
     def progress_callback(current: int, total: int):

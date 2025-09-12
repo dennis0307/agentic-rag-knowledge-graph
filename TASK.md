@@ -145,7 +145,33 @@ This document tracks all tasks for building the agentic RAG system with knowledg
 
 ---
 
-## Phase 5: Testing
+## Phase 5: Document Preprocessing & Format Support
+
+### Multi-Format Document Support
+- [x] **NEW**: Add docling-serve container for document conversion
+- [x] **NEW**: Create DocumentPreprocessor service for automatic format detection
+- [x] **NEW**: Implement support for PDF, DOCX, DOC, RTF, ODT, HTML, CSV, XLSX, EPUB formats
+- [x] **NEW**: Create automatic markdown conversion pipeline
+- [x] **NEW**: Add batch document processing with concurrent conversion
+- [x] **NEW**: Implement organized file structure with converted_to_markdown subfolder
+
+### Document Preprocessing Integration
+- [x] **NEW**: Integrate DocumentPreprocessor with main ingestion pipeline
+- [x] **NEW**: Modify ingestion to automatically handle non-markdown documents
+- [x] **NEW**: Add fallback support when docling-serve is unavailable
+- [x] **NEW**: Create smart document discovery and categorization
+- [x] **NEW**: Implement caching to avoid re-converting documents
+
+### Infrastructure & Tooling
+- [x] **NEW**: Update docker-compose.yml with docling-serve service
+- [x] **NEW**: Create startup script for easy service management
+- [x] **NEW**: Add comprehensive documentation (DOCUMENT_PREPROCESSING.md)
+- [x] **NEW**: Create test script for document preprocessor functionality
+- [x] **NEW**: Add aiofiles dependency for async file operations
+
+---
+
+## Phase 6: Testing
 
 ### Unit Tests - Agent
 - [x] Test agent initialization
@@ -171,6 +197,14 @@ This document tracks all tasks for building the agentic RAG system with knowledg
 - [x] Test graph building
 - [x] Test cleanup operations
 
+### Unit Tests - Document Preprocessing
+- [x] **NEW**: Test DocumentPreprocessor initialization and health checks
+- [x] **NEW**: Test document format detection and categorization
+- [x] **NEW**: Test markdown conversion pipeline
+- [x] **NEW**: Test batch processing and concurrent conversion
+- [x] **NEW**: Test fallback functionality when docling-serve is unavailable
+- [x] **NEW**: Test file organization and caching
+
 ### Integration Tests
 - [x] Test end-to-end chat flow
 - [x] Test document ingestion pipeline
@@ -178,6 +212,8 @@ This document tracks all tasks for building the agentic RAG system with knowledg
 - [x] Test concurrent operations
 - [x] Test database transactions
 - [x] Test error recovery
+- [x] **NEW**: Test end-to-end document preprocessing workflow
+- [x] **NEW**: Test mixed format document ingestion
 
 ### Test Infrastructure
 - [x] Create test fixtures
@@ -185,10 +221,11 @@ This document tracks all tasks for building the agentic RAG system with knowledg
 - [x] Create LLM mocks
 - [x] Add test data generators
 - [x] Configure test environment
+- [x] **NEW**: Create test documents in various formats for preprocessing tests
 
 ---
 
-## Phase 6: Documentation
+## Phase 7: Documentation
 
 ### Code Documentation
 - [x] Add docstrings to all functions
@@ -204,6 +241,9 @@ This document tracks all tasks for building the agentic RAG system with knowledg
 - [x] Add API documentation
 - [x] Create troubleshooting guide
 - [x] Add configuration guide
+- [x] **NEW**: Create comprehensive document preprocessing guide (DOCUMENT_PREPROCESSING.md)
+- [x] **NEW**: Add multi-format document support documentation
+- [x] **NEW**: Create startup script documentation and usage examples
 
 ### Developer Documentation
 - [x] Create architecture diagrams
@@ -211,6 +251,7 @@ This document tracks all tasks for building the agentic RAG system with knowledg
 - [x] Create development setup guide
 - [x] Add code style guide
 - [x] Create testing guide
+- [x] **NEW**: Document document preprocessing architecture and integration points
 
 ---
 
@@ -223,6 +264,8 @@ This document tracks all tasks for building the agentic RAG system with knowledg
 - [x] Review code for best practices
 - [x] Optimize for performance
 - [x] Check for security issues
+- [x] **NEW**: Review document preprocessing code for best practices
+- [x] **NEW**: Validate async file operations and error handling
 
 ### Testing & Validation
 - [x] Achieve >80% test coverage (58/58 tests passing)
@@ -231,6 +274,9 @@ This document tracks all tasks for building the agentic RAG system with knowledg
 - [x] Test with real documents
 - [x] Validate search results
 - [x] Check error handling
+- [x] **NEW**: Test with various document formats (PDF, DOCX, etc.)
+- [x] **NEW**: Validate document conversion quality and accuracy
+- [x] **NEW**: Test preprocessing pipeline performance and reliability
 
 ### Final Review
 - [x] Review all documentation
@@ -239,6 +285,9 @@ This document tracks all tasks for building the agentic RAG system with knowledg
 - [x] Test installation process
 - [x] Verify all features work
 - [x] Create demo scenarios
+- [x] **NEW**: Verify document preprocessing works with all supported formats
+- [x] **NEW**: Test fallback behavior when docling-serve is unavailable
+- [x] **NEW**: Validate file organization and cleanup processes
 
 ---
 
@@ -268,7 +317,7 @@ This document tracks all tasks for building the agentic RAG system with knowledg
 
 ---
 
-## Phase 7: CLI and Agent Transparency
+## Phase 8: CLI and Agent Transparency
 
 ### Command Line Interface
 - [x] Create interactive CLI for agent interaction
@@ -304,5 +353,8 @@ This document tracks all tasks for building the agentic RAG system with knowledg
 ✅ **Flexible provider system implemented**
 ✅ **CLI with agent transparency features**
 ✅ **Graphiti integration with OpenAI-compatible clients**
+✅ **NEW: Multi-format document support with automatic preprocessing**
+✅ **NEW: Document conversion pipeline using docling-serve**
+✅ **NEW: Comprehensive document preprocessing documentation and tooling**
 
-The agentic RAG with knowledge graph system is complete and ready for production use.
+The agentic RAG with knowledge graph system is complete and ready for production use, now with enhanced multi-format document support and automatic preprocessing capabilities.

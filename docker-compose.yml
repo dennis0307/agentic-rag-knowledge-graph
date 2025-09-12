@@ -23,7 +23,23 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./documents:/documents
     restart: always
+
+  docling-serve:
+    image: ghcr.io/docling-project/docling-serve
+    ports:
+      - "5001:5001"
+    environment:
+      - DOCLING_SERVE_HOST=0.0.0.0
+      - DOCLING_SERVE_PORT=5001
+      - DOCLING_SERVE_ENABLE_UI=true
+    volumes:
+      - ./documents:/documents
+      - ./documents/converted_to_markdown:/documents/converted_to_markdown
+    restart: always
+    depends_on:
+      - postgres
 
 volumes:
   postgres_data:

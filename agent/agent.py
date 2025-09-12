@@ -46,7 +46,7 @@ class AgentDependencies:
         if self.search_preferences is None:
             self.search_preferences = {
                 "use_vector": True,
-                "use_graph": True,
+                "use_graph": False,
                 "default_limit": 10
             }
 

@@ -60,6 +60,8 @@ APP_ENV = os.getenv("APP_ENV", "development")
 APP_HOST = os.getenv("APP_HOST", "0.0.0.0")
 APP_PORT = int(os.getenv("APP_PORT", 8000))
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
+# Graph building configuration - set to "false" to enable graph database functionality
+SKIP_GRAPH_BUILDING = os.getenv("SKIP_GRAPH_BUILDING", "true").lower() == "true"
 
 # Configure logging
 logging.basicConfig(
@@ -77,6 +79,10 @@ async def lifespan(app: FastAPI):
     """Lifespan context manager for FastAPI app."""
     # Startup
     logger.info("Starting up agentic RAG API...")
+    if SKIP_GRAPH_BUILDING:
+        logger.info("Graph building is disabled (SKIP_GRAPH_BUILDING=true)")
+    else:
+        logger.info("Graph building is enabled")
     
     try:
         # Initialize database connections
@@ -84,17 +90,21 @@ async def lifespan(app: FastAPI):
         logger.info("Database initialized")
         
         # Initialize graph database
-        await initialize_graph()
-        logger.info("Graph database initialized")
+        if not SKIP_GRAPH_BUILDING:
+            await initialize_graph()
+            logger.info("Graph database initialized")
         
         # Test connections
         db_ok = await test_connection()
-        graph_ok = await test_graph_connection()
-        
         if not db_ok:
             logger.error("Database connection failed")
-        if not graph_ok:
-            logger.error("Graph database connection failed")
+        
+        if not SKIP_GRAPH_BUILDING:
+            graph_ok = await test_graph_connection()
+            if not graph_ok:
+                logger.error("Graph database connection failed")
+        else:
+            logger.info("Skipping graph database connection test (SKIP_GRAPH_BUILDING=true)")
         
         logger.info("Agentic RAG API startup complete")
         
@@ -109,8 +119,10 @@ async def lifespan(app: FastAPI):
     
     try:
         await close_database()
-        await close_graph()
-        logger.info("Connections closed")
+        if not SKIP_GRAPH_BUILDING:
+            await close_graph()
+            logger.info("Graph database connection closed")
+        logger.info("Database connections closed")
     except Exception as e:
         logger.error(f"Shutdown error: {e}")
 
@@ -361,12 +373,19 @@ async def health_check():
     try:
         # Test database connections
         db_status = await test_connection()
-        graph_status = await test_graph_connection()
         
+        # Conditionally test graph database
+        if not SKIP_GRAPH_BUILDING:
+            graph_status = await test_graph_connection()
+        else:
+            graph_status = None
+            logger.debug("Skipping graph database health check (SKIP_GRAPH_BUILDING=true)")
+        
+        logger.debug("Graph status: " + str(graph_status))
         # Determine overall status
-        if db_status and graph_status:
+        if db_status and (graph_status is None or graph_status):
             status = "healthy"
-        elif db_status or graph_status:
+        elif db_status or (graph_status and graph_status):
             status = "degraded"
         else:
             status = "unhealthy"
@@ -374,7 +393,7 @@ async def health_check():
         return HealthStatus(
             status=status,
             database=db_status,
-            graph_database=graph_status,
+            graph_database=graph_status if not SKIP_GRAPH_BUILDING else None,
             llm_connection=True,  # Assume OK if we can respond
             version="0.1.0",
             timestamp=datetime.now()
@@ -458,7 +477,6 @@ async def chat_stream(request: ChatRequest):
                             # Stream tokens from the model
                             async with node.stream(run.ctx) as request_stream:
                                 async for event in request_stream:
-                                    from pydantic_ai.messages import PartStartEvent, PartDeltaEvent, TextPartDelta
                                     
                                     if isinstance(event, PartStartEvent) and event.part.part_kind == 'text':
                                         delta_content = event.part.content
@@ -552,6 +570,12 @@ async def search_vector(request: SearchRequest):
 @app.post("/search/graph")
 async def search_graph(request: SearchRequest):
     """Knowledge graph search endpoint."""
+    if SKIP_GRAPH_BUILDING:
+        raise HTTPException(
+            status_code=503, 
+            detail="Graph search is disabled. Set SKIP_GRAPH_BUILDING=false to enable."
+        )
+    
     try:
         input_data = GraphSearchInput(
             query=request.query
